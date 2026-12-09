@@ -2,9 +2,9 @@ let startupStarted = false;
 Hooks.once('ready', async()=>{
 if (startupStarted) return;
 startupStarted = true;
-globalThis.GodkillerStartup = {status:'starting', version:'0.14.0'};
+globalThis.GodkillerStartup = {status:'starting', version:'0.16.0'};
 try {
-console.info('Godkiller 0.14.0: initializing');
+console.info('Godkiller 0.16.0: initializing');
 const authority=()=>game.user.isGM && game.users.activeGM?.id===game.user.id;
 const socket=globalThis.socketlib?.registerModule('godkiller-automation');
 if(!socket) throw Error('Godkiller SocketLib registration failed; check socket:true and restart the world');
@@ -17,6 +17,8 @@ const registered=()=>game.actors.contents.flatMap(a=>a.items.contents.filter(eli
 if(!game.modules.get('midi-qol')?.active) throw Error('Midi-QOL required');
 for(const name of ['GodkillerStage10','GodkillerStage7','GodkillerSoulReapV2','GodkillerHarbinger','GodkillerCritical','GodkillerLifeRendAuto','GodkillerSoulReapAuto','GodkillerSoulReap','GodkillerDamageTest','GodkillerStage8Damage']) globalThis[name]?.stop?.();
 const events=[], hooks=[], attacks=new Map(), generations=new Map(), lives=new Map(), transitions=new Map(), candidates=new Map(), consumed=new Set(), processed=new Set(), internal=new Set(), dialogs=new Map();
+const undoRecords=new Map(), revisions=new Map();
+const revision=a=>revisions.get(a.uuid)??0;
 let active=true, pending=null, queue=Promise.resolve(), mode='normal';
 const log=(action,data={})=>{events.push({time:new Date().toISOString(),action,...data});};
 const allowed=a=>!!a&&!protectedActor(a)&&['character','npc'].includes(a.type)&&!!a.system?.attributes?.hp;
@@ -36,7 +38,7 @@ const inspect=a=>({uuid:a.uuid,name:a.name,current:hp(a).value,baseMax:hp(a).max
 const serial=fn=>{const task=queue.then(()=>{if(active&&authority())return fn();});queue=task.catch(e=>{log('error',{message:String(e)});console.error('Godkiller',e);});return task;};
 const on=(name,fn)=>hooks.push([name,Hooks.on(name,fn)]);
 const remove=async(a,es)=>{for(const e of es)internal.add(e.uuid);try{if(es.length)await a.deleteEmbeddedDocuments('ActiveEffect',es.map(e=>e.id));}finally{for(const e of es)internal.delete(e.uuid);}};
-async function setStacks(a,n){guard(a);const before=stacks(a);n=Math.max(0,Math.min(5,Math.trunc(Number(n))));if(!Number.isFinite(n))throw Error('Invalid stacks');const es=effects(a,'godkillerHarbinger');if(!n){if(before)generations.set(a.uuid,gen(a)+1);await a.unsetFlag('world','godkiller.harbinger');await remove(a,es);}else{await a.setFlag('world','godkiller.harbinger',n);const data={name:`Harbinger (${n})`,img:'icons/svg/skull.svg',changes:[],flags:{world:{godkillerHarbinger:true}}};if(es.length){await es[0].update(data);await remove(a,es.slice(1));}else await a.createEmbeddedDocuments('ActiveEffect',[data]);}log('stacks',{actor:a.uuid,before,after:stacks(a)});}
+async function setStacks(a,n){guard(a);const before=stacks(a);n=Math.max(0,Math.min(5,Math.trunc(Number(n))));if(!Number.isFinite(n))throw Error('Invalid stacks');const es=effects(a,'godkillerHarbinger');if(!n){if(before)generations.set(a.uuid,gen(a)+1);await a.unsetFlag('world','godkiller.harbinger');await remove(a,es);}else{await a.setFlag('world','godkiller.harbinger',n);const data={name:`Harbinger (${n})`,img:'icons/svg/skull.svg',changes:[],flags:{world:{godkillerHarbinger:true}}};if(es.length){await es[0].update(data);await remove(a,es.slice(1));}else await a.createEmbeddedDocuments('ActiveEffect',[data]);}if(before!==stacks(a))revisions.set(a.uuid,revision(a)+1);log('stacks',{actor:a.uuid,before,after:stacks(a)});}
 async function rend(a){guard(a);const before=inspect(a), delta=before.effectiveMax-before.current;if(before.current<=0||delta<=0){log('rend-skipped',{before,reason:before.current<=0?'zero HP':'no reduction'});return;}const total=before.reduction+delta,es=effects(a,'godkillerLifeRend');const data={name:'Life Rend',img:'icons/svg/skull.svg',disabled:false,changes:[{key:'system.attributes.hp.tempmax',mode:CONST.ACTIVE_EFFECT_MODES.ADD,value:String(-total),priority:20}],flags:{world:{godkillerLifeRend:true,godkillerLifeRendReduction:total}}};if(es.length){await es[0].update(data);await remove(a,es.slice(1));}else await a.createEmbeddedDocuments('ActiveEffect',[data]);await a.setFlag('world','godkillerLifeRendRested',false);const after=inspect(a);log('rend',{before,after,valid:after.current===before.current&&after.baseMax===before.baseMax&&after.effectiveMax===before.current&&after.reduction===total});}
 async function cleanse(a){guard(a);if(reduction(a)&&!a.getFlag('world','godkillerLifeRendRested'))throw Error('Long rest required before spiritual cleansing');const before=inspect(a);await remove(a,effects(a,'godkillerLifeRend'));await a.unsetFlag('world','godkillerLifeRendRested');const interim=inspect(a);const updates={};if(interim.current!==before.current)updates['system.attributes.hp.value']=before.current;if(interim.temp!==before.temp)updates['system.attributes.hp.temp']=before.temp;if(Object.keys(updates).length)await a.update(updates);const after=inspect(a);log('cleanse',{before,interim,after,valid:after.current===before.current&&after.temp===before.temp&&after.reduction===0&&after.effectiveMax===before.trueMax});}
 const match=w=>eligible(w?.item)&&w?.actor?.uuid===w.item.parent.uuid;
@@ -53,8 +55,29 @@ async function accept(id,map,critical,threshold,weapon){
  if(!authority()||!id||accepted.has(id))return;
  accepted.add(id);attacks.set(id,{map,item:weapon.uuid,wielder:wielder.uuid});
  log('attack',{id,critical,threshold,targets:[...map]});
- return serial(async()=>{for(const [u,s] of map){if(!s.hit||s.stacks>=s.cap)continue;const a=await resolve(u);guard(a);if(gen(a)!==s.gen||stacks(a)>=s.cap)continue;let total;if(mode==='fail')total=dc(wielder)-1;else if(mode==='success')total=dc(wielder);else{const r=await a.rollSavingThrow({ability:'con',target:dc(wielder)},{configure:false});total=Number((Array.isArray(r)?r[0]:r)?.total);if(!Number.isFinite(total)){log('save-unresolved',{actor:u});continue;}}if(total<dc(wielder))await setStacks(a,stacks(a)+1);log('save',{actor:u,total,dc:dc(wielder),stacks:stacks(a)});}});
+ return serial(async()=>{for(const [u,s] of map){if(!s.hit||s.stacks>=s.cap)continue;const a=await resolve(u);guard(a);if(gen(a)!==s.gen||stacks(a)>=s.cap)continue;let total;if(mode==='fail')total=dc(wielder)-1;else if(mode==='success')total=dc(wielder);else{const r=await a.rollSavingThrow({ability:'con',target:dc(wielder)},{configure:false});total=Number((Array.isArray(r)?r[0]:r)?.total);if(!Number.isFinite(total)){log('save-unresolved',{actor:u});continue;}}if(total<dc(wielder)){await setStacks(a,stacks(a)+1);try{await stackCard(a,id,total,dc(wielder));}catch(e){log('stack-card-error',{message:String(e)});}}log('save',{actor:u,total,dc:dc(wielder),stacks:stacks(a)});}});
 }
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function stackCard(a,id,total,dc){
+ const key=`${id}:${a.uuid}`;
+ const record={key,actor:a.uuid,attack:id,gen:gen(a),revision:revision(a),count:stacks(a),used:false};
+ undoRecords.set(key,record);
+ const m=await ChatMessage.create({content:`<p><strong>Harbinger — ${esc(a.name)}</strong></p><p>CON ${total} / DC ${dc}. Stacks: ${record.count}.</p><button type="button" data-godkiller-undo="true">Undo Applied Stack</button>`,whisper:game.users.filter(u=>u.isGM).map(u=>u.id),flags:{world:{godkillerUndo:key}}});
+ record.message=m.id;
+}
+async function undo(message){return serial(async()=>{
+ const key=message.getFlag('world','godkillerUndo'),r=undoRecords.get(key);
+ if(!r||r.message!==message.id||r.used||processed.has(key))throw Error('Stack undo unavailable: applied damage, used or expired card.');
+ const a=await resolve(r.actor);guard(a);
+ if(gen(a)!==r.gen||revision(a)!==r.revision||stacks(a)!==r.count)throw Error('Stack undo unavailable: target stacks have changed.');
+ r.used=true;await setStacks(a,r.count-1);log('stack-undone',{key,actor:a.uuid});
+ await message.update({content:`<p>Harbinger — ${esc(a.name)}: stack undone. Remaining: ${stacks(a)}.</p>`});
+});}
+on('renderChatMessageHTML',(message,html)=>{
+ const button=html?.querySelector?.('[data-godkiller-undo]');if(!button)return;
+ if(!authority()){button.remove();return;}
+ button.addEventListener('click',async()=>{button.disabled=true;try{await undo(message);}catch(e){ui.notifications.warn(String(e));button.disabled=false;}});
+});
 // The socket request is a card locator, not a source of hit targets.
 // Foundry chat documents are player-authored; this is consistency validation,
 // not a security boundary against a malicious owner.
@@ -121,7 +144,7 @@ async function prompt(key){const c=candidates.get(key);if(!c||c.status!=='pendin
 on('dnd5e.applyDamage',(a,amount,options)=>{if(!authority()||!allowed(a))return;const origin=options?.origin, id=origin?.id, item=origin?.flags?.dnd5e?.item?.uuid;const attack=attacks.get(id);if(!attack||item!==attack.item){if(amount>0){transitions.delete(a.uuid);for(const c of candidates.values())if(c.actor===a.uuid&&['pending','queued'].includes(c.status))c.status='invalidated';}return;}log('damage-hook',{actor:a.uuid,amount,id,item});const s=attack.map.get(a.uuid);if(!s?.hit||amount<0)return;const key=`${id}:${a.uuid}`;if(processed.has(key))return;processed.add(key);const tr=transitions.get(a.uuid);if(amount>0&&hp(a).value<=0&&tr&&Date.now()-tr.time<5000&&tr.life===life(a)){transitions.delete(a.uuid);const c={key,actor:a.uuid,name:a.name,life:life(a),status:'pending',item:attack.item,wielder:attack.wielder};if(!consumed.has(`${a.uuid}:${c.life}`)){candidates.set(key,c);log('death-candidate',c);void prompt(key).catch(e=>log('dialog-error',{message:String(e)}));}}if(s.stacks>=s.cap)void serial(async()=>{if(gen(a)!==s.gen||stacks(a)<s.cap)return;await rend(a);await setStacks(a,0);});});
 on('dnd5e.restCompleted',(a,r)=>{if(authority()&&allowed(a)&&r?.longRest===true&&(stacks(a)||reduction(a)))void serial(async()=>{await setStacks(a,0);if(reduction(a))await a.setFlag('world','godkillerLifeRendRested',true);log('long-rest',inspect(a));});});
 on('deleteActiveEffect',e=>{const a=e.parent;if(!authority()||!allowed(a)||internal.has(e.uuid))return;if(e.getFlag('world','godkillerHarbinger'))void serial(async()=>{if(!effects(a,'godkillerHarbinger').length)await setStacks(a,0);});if(e.getFlag('world','godkillerLifeRend'))void serial(async()=>{if(!reduction(a))await a.unsetFlag('world','godkillerLifeRendRested');});});
-const api={inspect,resolve,eligible,register:async i=>{if(!authority()||i?.type!=='weapon'||i.parent?.type!=='character'||protectedActor(i.parent)||!i.isOwner)throw Error('Unsafe weapon registration');await i.setFlag('world','godkillerEnabled',true);log('registered',{item:i.uuid});},setStacks:(a,n)=>serial(()=>setStacks(a,n)),clear:a=>serial(()=>setStacks(a,0)),cleanse:a=>serial(()=>cleanse(a)),confirm,prompt,pending:()=>[...candidates.values()].filter(c=>c.status==='pending'),setMode:m=>{if(!['normal','fail','success'].includes(m))throw Error('Invalid mode');mode=m;},export:async()=>({phase:'Stage 14 registered weapon pilot',authority:authority(),user:game.user.id,mode,events,candidates:[...candidates.values()],weapons:registered().map(i=>({uuid:i.uuid,cap:cap(i.parent),dc:dc(i.parent),wielder:inspect(i.parent)})),hooks:hooks.map(h=>h[0])}),stop:()=>{active=false;for(const [n,id] of hooks)Hooks.off(n,id);for(const d of dialogs.values())d.close();}};
+const api={inspect,resolve,eligible,register:async i=>{if(!authority()||i?.type!=='weapon'||i.parent?.type!=='character'||protectedActor(i.parent)||!i.isOwner)throw Error('Unsafe weapon registration');await i.setFlag('world','godkillerEnabled',true);log('registered',{item:i.uuid});},setStacks:(a,n)=>serial(()=>setStacks(a,n)),clear:a=>serial(()=>setStacks(a,0)),cleanse:a=>serial(()=>cleanse(a)),confirm,prompt,pending:()=>[...candidates.values()].filter(c=>c.status==='pending'),setMode:m=>{if(!authority()||m!=='normal')throw Error('Production mode only');mode='normal';},export:async()=>({phase:'Stage 16 release candidate',authority:authority(),user:game.user.id,mode,events,candidates:[...candidates.values()],weapons:registered().map(i=>({uuid:i.uuid,cap:cap(i.parent),dc:dc(i.parent),wielder:inspect(i.parent)})),hooks:hooks.map(h=>h[0])}),stop:()=>{active=false;for(const [n,id] of hooks)Hooks.off(n,id);for(const d of dialogs.values())d.close();}};
 api.download=async(filename='GodkillerReport.txt')=>{const blob=new Blob([JSON.stringify(await api.export(),null,2)],{type:'text/plain'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 globalThis.GodkillerDownload=api.download;
 globalThis.GodkillerStage10=api;log('installed',{weapons:registered().map(i=>i.uuid),hooks:hooks.map(h=>h[0])});console.log('Godkiller Stage 10 installed',await api.export());

@@ -1,0 +1,7 @@
+v0.16.0 — production release candidate
+- GM-only Harbinger undo cards, guarded by attack identity, stack revision and damage processing.
+- GM registration and cleansing macros; complete item rules HTML.
+- Includes corrected Stage 14 transformation macro.
+- Normal saving throws only; diagnostic export retained.
+- Artmor remains protected. Existing registered weapons remain registered.
+- Live validation required for chat rendering, undo and macros. No change to core combat algorithms.

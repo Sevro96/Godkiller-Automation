@@ -1,0 +1,1 @@
+(async()=>{if(!game.user.isGM||game.users.activeGM?.id!==game.user.id)throw Error('Active GM only');const a=canvas.tokens.controlled.length===1?canvas.tokens.controlled[0].actor:null;if(!a)throw Error('Select one target token');try{await GodkillerStage10.cleanse(a);ui.notifications.info('Spiritual cleansing completed.');}catch(e){ui.notifications.warn(String(e));}})();

@@ -30,3 +30,9 @@ https://raw.githubusercontent.com/Sevro96/Godkiller-Automation/main/module.json
 A GM explicitly registers a compatible embedded Godkiller weapon using `await GodkillerStage10.register(item)`. Registration enables automation; it does not configure the weapon's native damage formulas. Use a copy of the configured weapon. The transformation macro operates on a selected token with exactly one registered Godkiller. Only character wielders are supported in this release; PC and NPC targets can be linked or unlinked. Artmor remains excluded during development.
 
 Players roll attacks and damage; the GM applies damage and confirms deaths. Chat-card verification assumes cooperative players and is not a tamper-proof security boundary. Pending death candidates are session-dependent. See GitHub releases for version-specific changes and testing instructions.
+
+## GM and player controls
+
+Create Script macros from the included text files. RegistrationMacro registers a single configured weapon named Godkiller on the selected character and updates its description after confirmation. CleansingMacro cleanses the selected target after its long rest. TransformationMacro changes the selected owned registered weapon's dice and classification outside combat. ItemDescription.html contains the rules separately. Registration is not a weapon builder.
+
+Failed Harbinger saves produce a GM-whispered chat card. Undo Applied Stack reverses only that card's latest stack, before damage is applied and before the target's stacks change again. Old cards expire on reload. The active GM alone can undo. Ordinary attacks need no GM approval. Forced save modes are disabled. Life Rend at zero HP consumes stacks without reducing maximum HP to zero; this is an implementation convention pending final rules confirmation.
