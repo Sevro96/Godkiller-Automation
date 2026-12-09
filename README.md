@@ -25,6 +25,8 @@ Foundry VTT 13, D&D 5e 5.3.3, Midi-QOL and SocketLib. Install using the manifest
 
 https://raw.githubusercontent.com/Sevro96/Godkiller-Automation/main/module.json
 
-## Development status
+## Registration and operation
 
-GM-side core mechanics have been tested. Multiplayer remains experimental. Current builds are restricted to designated test actors and weapons. The pilot verifies player hits against Midi-QOL chat-card flags automatically. GM-side damage application is the validated baseline; player-side application requires live testing. Chat-card validation assumes cooperative players and is not a tamper-proof security boundary. Pending death candidates are session-dependent. See GitHub releases for version-specific changes and testing instructions.
+A GM explicitly registers a compatible embedded Godkiller weapon using `await GodkillerStage10.register(item)`. Registration enables automation; it does not configure the weapon's native damage formulas. Use a copy of the configured weapon. The transformation macro operates on a selected token with exactly one registered Godkiller. Only character wielders are supported in this release; PC and NPC targets can be linked or unlinked. Artmor remains excluded during development.
+
+Players roll attacks and damage; the GM applies damage and confirms deaths. Chat-card verification assumes cooperative players and is not a tamper-proof security boundary. Pending death candidates are session-dependent. See GitHub releases for version-specific changes and testing instructions.

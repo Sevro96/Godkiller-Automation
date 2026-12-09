@@ -1,8 +1,9 @@
 // Godkiller Stage 8 — test macro for Warmor only.
 (async () => {
-const UUID = "Actor.ydZMV7Zgdzg3zSku.Item.D2G1fxGffSYkO63Z";
-const item = await fromUuid(UUID);
-if (!game.user.isGM || item?.uuid !== UUID || !item.isOwner) throw Error("Warmor test item required.");
+const actor = canvas.tokens.controlled.length === 1 ? canvas.tokens.controlled[0].actor : null;
+const items = actor?.items.filter(i => globalThis.GodkillerStage10?.eligible(i)) ?? [];
+if (items.length !== 1 || !items[0].isOwner) throw Error("Select one token with exactly one registered Godkiller you own.");
+const item = items[0];
 const inCombat = () => game.combats.some(c => c.started);
 if (inCombat()) return ui.notifications.warn("End active combat before transforming Godkiller.");
 const presets = [["Battleaxe", "martialM", "battleaxe", 1, 8, [1, 10]], ["Club", "simpleM", "club", 1, 4, null], ["Dagger", "simpleM", "dagger", 1, 4, null], ["Dart", "simpleR", "dart", 1, 4, null], ["Flail", "martialM", "flail", 1, 8, null], ["Glaive", "martialM", "glaive", 1, 10, null], ["Greataxe", "martialM", "greataxe", 1, 12, null], ["Greatclub", "simpleM", "greatclub", 1, 8, null], ["Greatsword", "martialM", "greatsword", 2, 6, null], ["Halberd", "martialM", "halberd", 1, 10, null], ["Hand Crossbow", "martialR", "handcrossbow", 1, 6, null], ["Handaxe", "simpleM", "handaxe", 1, 6, null], ["Heavy Crossbow", "martialR", "heavycrossbow", 1, 10, null], ["Javelin", "simpleM", "javelin", 1, 6, null], ["Lance", "martialM", "lance", 1, 12, null], ["Light Crossbow", "simpleR", "lightcrossbow", 1, 8, null], ["Light Hammer", "simpleM", "lighthammer", 1, 4, null], ["Longbow", "martialR", "longbow", 1, 8, null], ["Longsword", "martialM", "longsword", 1, 8, [1, 10]], ["Mace", "simpleM", "mace", 1, 6, null], ["Maul", "martialM", "maul", 2, 6, null], ["Morningstar", "martialM", "morningstar", 1, 8, null], ["Pike", "martialM", "pike", 1, 10, null], ["Quarterstaff", "simpleM", "quarterstaff", 1, 6, [1, 8]], ["Rapier", "martialM", "rapier", 1, 8, null], ["Scimitar", "martialM", "scimitar", 1, 6, null], ["Shortbow", "simpleR", "shortbow", 1, 6, null], ["Shortsword", "martialM", "shortsword", 1, 6, null], ["Sickle", "simpleM", "sickle", 1, 4, null], ["Sling", "simpleR", "sling", 1, 4, null], ["Spear", "simpleM", "spear", 1, 6, [1, 8]], ["Trident", "martialM", "trident", 1, 6, [1, 8]], ["War Pick", "martialM", "warpick", 1, 8, null], ["Warhammer", "martialM", "warhammer", 1, 8, [1, 10]], ["Whip", "martialM", "whip", 1, 4, null]];
