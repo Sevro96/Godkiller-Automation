@@ -27,4 +27,4 @@ https://raw.githubusercontent.com/Sevro96/Godkiller-Automation/main/module.json
 
 ## Development status
 
-GM-side core mechanics have been tested. Multiplayer remains experimental. Current builds are restricted to designated test actors and weapons. The pilot requires GM hit approval and GM-side damage application. Pending death candidates are session-dependent. See GitHub releases for version-specific changes and testing instructions.
+GM-side core mechanics have been tested. Multiplayer remains experimental. Current builds are restricted to designated test actors and weapons. The pilot verifies player hits against Midi-QOL chat-card flags automatically. GM-side damage application is the validated baseline; player-side application requires live testing. Chat-card validation assumes cooperative players and is not a tamper-proof security boundary. Pending death candidates are session-dependent. See GitHub releases for version-specific changes and testing instructions.
