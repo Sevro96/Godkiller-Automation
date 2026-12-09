@@ -1,8 +1,8 @@
 {
   "id": "godkiller-automation",
   "title": "Godkiller Automation (Multiplayer Pilot)",
-  "description": "Restricted GM-only Godkiller integration test.",
-  "version": "0.12.0",
+  "description": "Automation for Godkiller, a transforming artifact weapon for D&D 5e. Restricted multiplayer pilot.",
+  "version": "0.12.1",
   "compatibility": {
     "minimum": "13",
     "verified": "13"
@@ -33,5 +33,6 @@
   },
   "url": "https://github.com/Sevro96/Godkiller-Automation",
   "manifest": "https://raw.githubusercontent.com/Sevro96/Godkiller-Automation/main/module.json",
-  "download": "https://github.com/Sevro96/Godkiller-Automation/releases/download/v0.12.0/godkiller-automation.zip"
+  "download": "https://github.com/Sevro96/Godkiller-Automation/releases/download/v0.12.1/godkiller-automation.zip",
+  "socket": true
 }

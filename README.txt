@@ -1,1 +1,0 @@
-Stage 12 multiplayer pilot. GM must approve player hit before GM applies damage from the chat card. Player-side damage application is not supported in this pilot. No Artmor changes. Existing test UUID restrictions remain. Live SocketLib/card schema and hook delivery not validated. Keep v0.11.0 release for rollback.

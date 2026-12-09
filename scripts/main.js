@@ -1,7 +1,14 @@
+let startupStarted = false;
 Hooks.once('ready', async()=>{
+if (startupStarted) return;
+startupStarted = true;
+globalThis.GodkillerStartup = {status:'starting', version:'0.12.1'};
+try {
+console.info('Godkiller 0.12.1: initializing');
 const authority=()=>game.user.isGM && game.users.activeGM?.id===game.user.id;
 const socket=globalThis.socketlib?.registerModule('godkiller-automation');
-if(!socket) throw Error('Godkiller requires SocketLib');
+if(!socket) throw Error('Godkiller SocketLib registration failed; check socket:true and restart the world');
+globalThis.GodkillerStartup.status='socket-registered';
 'use strict';
 const W='Actor.ydZMV7Zgdzg3zSku', I=W+'.Item.D2G1fxGffSYkO63Z', P='Actor.bUo3V7E0sj3GJ2UN', N='HfySQeEj9lF8xoPn';
 
@@ -81,4 +88,10 @@ const api={inspect,resolve,setStacks:(a,n)=>serial(()=>setStacks(a,n)),clear:a=>
 api.download=async(filename='GodkillerReport.txt')=>{const blob=new Blob([JSON.stringify(await api.export(),null,2)],{type:'text/plain'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 globalThis.GodkillerDownload=api.download;
 globalThis.GodkillerStage10=api;log('installed',{weapon:I,cap:cap(),dc:dc(),hooks:hooks.map(h=>h[0])});console.log('Godkiller Stage 10 installed',await api.export());
+globalThis.GodkillerStartup.status='ready';
+} catch (error) {
+ globalThis.GodkillerStartup.status='failed';
+ globalThis.GodkillerStartup.error=String(error);
+ console.error('Godkiller startup failed',error);
+}
 });
