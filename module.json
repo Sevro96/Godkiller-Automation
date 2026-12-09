@@ -1,0 +1,30 @@
+{
+  "id": "godkiller-automation",
+  "title": "Godkiller Automation (Test Deployment)",
+  "description": "Restricted GM-only Godkiller integration test.",
+  "version": "0.11.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "13"
+  },
+  "esmodules": [
+    "scripts/main.js"
+  ],
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "5.3.3"
+        }
+      }
+    ],
+    "requires": [
+      {
+        "id": "midi-qol",
+        "type": "module"
+      }
+    ]
+  }
+}
